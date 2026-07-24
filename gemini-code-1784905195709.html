@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pixel Art Studio - Pro Version</title>
+    <style>
+        :root {
+            --bg-color: #1a1a24;
+            --panel-bg: #2a2a35;
+            --text-color: #e0e0e0;
+            --accent: #ff4757; /* Màu chủ đạo mới ngầu hơn */
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            user-select: none;
+        }
+        h1 {
+            margin: 15px 0 15px 0;
+            font-size: 26px;
+            color: #fff;
+            letter-spacing: 2px;
+            text-shadow: 0 0 10px rgba(255, 71, 87, 0.5);
+        }
+        .app-container {
+            display: flex;
+            gap: 20px;
+            background: var(--panel-bg);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            border: 1px solid #3d3d4e;
+        }
+        /* Bảng công cụ bên trái */
+        .toolbar {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            width: 140px;
+        }
+        .tool-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            background: #20202a;
+            padding: 10px;
+            border-radius: 8px;
+        }
+        h3 {
+            margin: 0 0 5px 0;
+            font-size: 12px;
+            text-transform: uppercase;
+            color: #888;
+            letter-spacing: 1px;
+        }
+        .palette {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+        }
+        .color-btn {
+            width: 100%;
+            aspect-ratio: 1;
+            border-radius: 4px;
+            border: 2px solid transparent;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+        .color-btn:hover { transform: scale(1.15); }
+        .color-btn.active {
+            border-color: #fff;
+            box-shadow: 0 0 8px rgba(255,255,255,0.8);
+            transform: scale(1.1);
+        }
+        input[type="color"] {
+            width: 100%;
+            height: 30px;
+            padding: 0;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            background: none;
+        }
+        button.action-btn {
+            background-color: #353544;
+            color: white;
+            border: 1px solid #4d4d60;
+            padding: 8px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 13px;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            gap: 8px;
+        }
+        button.action-btn:hover { background-color: #4a4a5a; }
+        button.action-btn.active-tool {
+            background-color: var(--accent);
+            border-color: var(--accent);
+            box-shadow: 0 0 10px rgba(255, 71, 87, 0.4);
+        }
+        button.save-btn {
+            background-color: #2ed573;
+            border-color: #2ed573;
+            color: #000;
+            margin-top: auto;
+            justify-content: center;
+        }
+        button.save-btn:hover { background-color: #26b360; }
+        
+        /* Khu vực Canvas */
+        .canvas-wrapper {
+            background-color: #fff;
+            border: 4px solid #111;
+            border-radius: 6px;
+            overflow: hidden;
+            cursor: crosshair;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.1);
+        }
+        canvas { display: block; }
+        
+        .shortcut { font-size: 10px; color: #aaa; margin-left: auto; }
+    </style>
+</head>
+<body>
+
+    <h1>✨ PIXEL STUDIO PRO</h1>
+    
+    <div class="app-container">
+        <!-- Thanh công cụ -->
+        <div class="toolbar">
+            <div class="tool-group">
+                <h3>Công Cụ</h3>
+                <button id="btnPen" class="action-btn active-tool">🖌️ Cọ Vẽ <span class="shortcut">P</span></button>
+                <button id="btnFill" class="action-btn">🪣 Thùng Sơn <span class="shortcut">F</span></button>
+                <button id="btnEraser" class="action-btn">🧽 Cục Tẩy <span class="shortcut">E</span></button>
+            </div>
+
+            <div class="tool-group">
+                <h3>Màu Sắc</h3>
+                <div class="palette" id="palette"></div>
+                <input type="color" id="customColor" value="#ff4757" title="Tự pha màu">
+            </div>
+
+            <div class="tool-group">
+                <h3>Tiện Ích</h3>
+                <button id="btnUndo" class="action-btn">↩️ Hoàn tác <span class="shortcut">Ctrl+Z</span></button>
+                <button id="btnGrid" class="action-btn">👁️ Ẩn/Hiện Lưới</button>
+                <button id="btnClear" class="action-btn">🗑️ Xóa sạch</button>
+            </div>
+
+            <button id="btnSave" class="action-btn save-btn">💾 Lưu (.PNG)</button>
+        </div>
+
+        <!-- Khung vẽ -->
+        <div class="canvas-wrapper">
+            <canvas id="pixelCanvas"></canvas>
+        </div>
+    </div>
+
+    <script>
+        // Cấu hình
+        const GRID_SIZE = 32; 
+        const CELL_SIZE = 16;  
+        const canvas = document.getElementById('pixelCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        canvas.width = GRID_SIZE * CELL_SIZE;
+        canvas.height = GRID_SIZE * CELL_SIZE;
+
+        // Dữ liệu bản vẽ & Trạng thái
+        let grid = Array(GRID_SIZE).fill().map(() => Array(GRID_SIZE).fill(null));
+        let history = []; // Lưu trữ để Undo
+        
+        let currentColor = '#ff4757'; 
+        let currentMode = 'pen'; // 'pen', 'eraser', 'fill'
+        let isDrawing = false;
+        let showGrid = true;
+
+        // Bảng màu xịn hơn
+        const colors = [
+            '#000000', '#57606f', '#ffffff', '#ff4757',
+            '#ffa502', '#eccc68', '#2ed573', '#1e90ff',
+            '#5352ed', '#3742fa', '#ff6b81', '#a4b0be'
+        ];
+
+        // 1. KHỞI TẠO BẢNG MÀU
+        const paletteContainer = document.getElementById('palette');
+        colors.forEach((color, index) => {
+            const btn = document.createElement('div');
+            btn.className = 'color-btn' + (index === 3 ? ' active' : '');
+            btn.style.backgroundColor = color;
+            btn.addEventListener('click', () => selectColor(color, btn));
+            paletteContainer.appendChild(btn);
+        });
+
+        document.getElementById('customColor').addEventListener('input', (e) => {
+            selectColor(e.target.value, null);
+        });
+
+        function selectColor(color, btnElement) {
+            currentColor = color;
+            setMode('pen');
+            document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('active'));
+            if (btnElement) btnElement.classList.add('active');
+        }
+
+        // 2. XỬ LÝ NÚT CÔNG CỤ
+        function setMode(mode) {
+            currentMode = mode;
+            document.querySelectorAll('.tool-group .action-btn').forEach(btn => btn.classList.remove('active-tool'));
+            if(mode === 'pen') document.getElementById('btnPen').classList.add('active-tool');
+            if(mode === 'fill') document.getElementById('btnFill').classList.add('active-tool');
+            if(mode === 'eraser') document.getElementById('btnEraser').classList.add('active-tool');
+        }
+
+        document.getElementById('btnPen').addEventListener('click', () => setMode('pen'));
+        document.getElementById('btnFill').addEventListener('click', () => setMode('fill'));
+        document.getElementById('btnEraser').addEventListener('click', () => setMode('eraser'));
+        
+        document.getElementById('btnGrid').addEventListener('click', () => {
+            showGrid = !showGrid;
+            drawCanvas();
+        });
+
+        document.getElementById('btnClear').addEventListener('click', () => {
+            if(confirm("Xóa toàn bộ tác phẩm?")) {
+                saveState(); // Lưu trạng thái trước khi xóa
+                grid = Array(GRID_SIZE).fill().map(() => Array(GRID_SIZE).fill(null));
+                drawCanvas();
+            }
+        });
+
+        // 3. TÍNH NĂNG UNDO (HOÀN TÁC)
+        function saveState() {
+            // Sao chép sâu mảng 2 chiều và lưu vào lịch sử
+            const gridCopy = grid.map(row => [...row]);
+            history.push(gridCopy);
+            if(history.length > 20) history.shift(); // Chỉ nhớ 20 bước gần nhất để tránh nặng máy
+        }
+
+        function undo() {
+            if (history.length > 0) {
+                grid = history.pop();
+                drawCanvas();
+            }
+        }
+        
+        document.getElementById('btnUndo').addEventListener('click', undo);
+
+        // Phím tắt bàn phím
+        window.addEventListener('keydown', (e) => {
+            if (e.ctrlKey && e.key === 'z') undo();
+            if (e.key.toLowerCase() === 'p') setMode('pen');
+            if (e.key.toLowerCase() === 'f') setMode('fill');
+            if (e.key.toLowerCase() === 'e') setMode('eraser');
+        });
+
+        // 4. VẼ VÀ ĐỔ MÀU
+        function getGridPosition(e) {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            return { col: Math.floor(x / CELL_SIZE), row: Math.floor(y / CELL_SIZE) };
+        }
+
+        // Thuật toán loang màu (Flood Fill)
+        function floodFill(startCol, startRow, targetColor, replacementColor) {
+            if (targetColor === replacementColor) return;
+            
+            const stack = [[startCol, startRow]];
+            while (stack.length > 0) {
+                const [c, r] = stack.pop();
+                
+                if (c >= 0 && c < GRID_SIZE && r >= 0 && r < GRID_SIZE) {
+                    if (grid[c][r] === targetColor) {
+                        grid[c][r] = replacementColor;
+                        stack.push([c + 1, r]); // Phải
+                        stack.push([c - 1, r]); // Trái
+                        stack.push([c, r + 1]); // Dưới
+                        stack.push([c, r - 1]); // Trên
+                    }
+                }
+            }
+        }
+
+        function paintCell(col, row) {
+            if (col < 0 || col >= GRID_SIZE || row < 0 || row >= GRID_SIZE) return;
+            
+            if (currentMode === 'pen') grid[col][row] = currentColor;
+            else if (currentMode === 'eraser') grid[col][row] = null;
+            
+            drawCanvas();
+        }
+
+        canvas.addEventListener('mousedown', (e) => {
+            const pos = getGridPosition(e);
+            if(pos.col < 0 || pos.col >= GRID_SIZE || pos.row < 0 || pos.row >= GRID_SIZE) return;
+
+            saveState(); // Lưu trạng thái trước khi vẽ/đổ màu
+
+            if (currentMode === 'fill') {
+                const targetColor = grid[pos.col][pos.row];
+                floodFill(pos.col, pos.row, targetColor, currentColor);
+                drawCanvas();
+            } else {
+                isDrawing = true;
+                paintCell(pos.col, pos.row);
+            }
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            if (isDrawing && currentMode !== 'fill') {
+                const pos = getGridPosition(e);
+                paintCell(pos.col, pos.row);
+            }
+        });
+
+        window.addEventListener('mouseup', () => { isDrawing = false; });
+
+        // 5. HIỂN THỊ VÀ LƯU ẢNH
+        function drawCanvas() {
+            // Nền trắng
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Vẽ pixel
+            for (let i = 0; i < GRID_SIZE; i++) {
+                for (let j = 0; j < GRID_SIZE; j++) {
+                    if (grid[i][j]) {
+                        ctx.fillStyle = grid[i][j];
+                        ctx.fillRect(i * CELL_SIZE, j * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+                    }
+                }
+            }
+
+            // Vẽ lưới nếu được bật
+            if (showGrid) {
+                ctx.strokeStyle = 'rgba(0, 0, 0, 0.1)';
+                ctx.lineWidth = 1;
+                for (let i = 0; i <= GRID_SIZE; i++) {
+                    ctx.beginPath(); ctx.moveTo(i * CELL_SIZE, 0); ctx.lineTo(i * CELL_SIZE, canvas.height); ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(0, i * CELL_SIZE); ctx.lineTo(canvas.width, i * CELL_SIZE); ctx.stroke();
+                }
+            }
+        }
+
+        document.getElementById('btnSave').addEventListener('click', () => {
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = canvas.width;
+            tempCanvas.height = canvas.height;
+            const tempCtx = tempCanvas.getContext('2d');
+            
+            for (let i = 0; i < GRID_SIZE; i++) {
+                for (let j = 0; j < GRID_SIZE; j++) {
+                    if (grid[i][j]) {
+                        tempCtx.fillStyle = grid[i][j];
+                        tempCtx.fillRect(i * CELL_SIZE, j * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+                    }
+                }
+            }
+            const link = document.createElement('a');
+            link.download = 'my-pixel-art.png';
+            link.href = tempCanvas.toDataURL('image/png');
+            link.click();
+        });
+
+        drawCanvas();
+    </script>
+</body>
+</html>
